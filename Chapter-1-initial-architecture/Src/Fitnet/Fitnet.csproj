@@ -33,5 +33,10 @@
         <Link>Contracts.http</Link>
       </Content>
     </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Modules\Passes\Passes.Application\Passes.Application.csproj" />
+      <ProjectReference Include="..\Modules\Passes\Passes.Infrastructure\Passes.Infrastructure.csproj" />
+    </ItemGroup>
   
 </Project>

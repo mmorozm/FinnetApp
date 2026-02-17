@@ -1,23 +1,24 @@
 namespace EvolutionaryArchitecture.Fitnet.Passes.RegisterPass;
 
 using Contracts.SignContract.Events;
-using Data;
-using Data.Database;
 using Events;
 using EvolutionaryArchitecture.Fitnet.Common.Events;
 using EvolutionaryArchitecture.Fitnet.Common.Events.EventBus;
+using EvolutionaryArchitecture.Passes.Application;
 
 internal sealed class ContractSignedEventHandler(
-    PassesPersistence persistence,
+    IPassService passService,
     IEventBus eventBus) : IIntegrationEventHandler<ContractSignedEvent>
 {
     public async Task Handle(ContractSignedEvent @event, CancellationToken cancellationToken)
     {
-        var pass = Pass.Register(@event.ContractCustomerId, @event.SignedAt, @event.ExpireAt);
-        await persistence.Passes.AddAsync(pass, cancellationToken);
-        await persistence.SaveChangesAsync(cancellationToken);
+        var passId = await passService.RegisterPassAsync(
+            @event.ContractCustomerId,
+            @event.SignedAt,
+            @event.ExpireAt,
+            cancellationToken);
 
-        var passRegisteredEvent = PassRegisteredEvent.Create(pass.Id);
+        var passRegisteredEvent = PassRegisteredEvent.Create(passId);
         await eventBus.PublishAsync(passRegisteredEvent, cancellationToken);
     }
 }
