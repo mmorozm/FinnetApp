@@ -1,0 +1,45 @@
+= Passes Module — Bounded Context Description
+
+== Module Name
+Passes
+
+== What the Module Is Responsible For
+
+The Passes module manages gym membership passes - time-limited access cards that customers receive after signing a contract.
+
+Responsibilities:
+- Register a new pass when a contract is signed (triggered by `ContractSignedEvent`)
+- Mark a pass as expired when it reaches its end date
+- Provide a list of all active passes in the system
+- Publish `PassExpiredEvent` when a pass expires, triggering renewal offers
+
+== What the Module Is NOT Responsible For
+
+- Creating or signing contracts (owned by Contracts module)
+- Generating renewal offers (owned by Offers module)
+- Producing reports or analytics (owned by Reports module)
+- Managing customer data or authentication (owned by Users module, if it existed)
+
+== Data Ownership
+
+The Passes module owns:
+- PostgreSQL schema: `Passes`
+- Table: `Passes` (columns: Id, CustomerId, From, To)
+
+No other module may write to this schema directly. All access goes through the public `IPassService` interface.
+
+== Public Interface
+
+The module exposes one facade to the rest of the system:
+
+[source,csharp]
+----
+public interface IPassService
+{
+    Task<Guid> RegisterPassAsync(Guid customerId, DateTimeOffset from, DateTimeOffset validTo, CancellationToken ct = default);
+    Task<Guid> MarkPassAsExpiredAsync(Guid passId, CancellationToken ct = default);
+    Task<IReadOnlyList<PassDto>> GetAllPassesAsync(CancellationToken ct = default);
+}
+----
+
+Other parts of the system call this interface — they never access `Pass` entities or `PassesPersistence` directly.

@@ -1,0 +1,73 @@
+= Passes Module - Microservice Extraction Plan
+
+== What Would Be the API of This Module?
+
+If extracted as a microservice, the Passes module would expose these HTTP endpoints:
+
+- `POST /api/passes` — Register a new pass (internal API, called by event handler)
+- `PATCH /api/passes/{id}/expire` — Mark a pass as expired
+- `GET /api/passes` — Retrieve all passes
+
+These are the same endpoints that exist now in `Fitnet/Passes/`, they would just run in a separate process.
+
+== What Data Would It Own?
+
+The Passes microservice would own:
+- Its own PostgreSQL database (currently a schema, would become a separate server)
+- Schema: `Passes`
+- Table: `Passes` (Id, CustomerId, From, To)
+
+No other service would have read or write access to this database.
+
+== How Would Other Modules Talk to It?
+
+Communication would happen through asynchronous events over a message broker (e.g., RabbitMQ, Azure Service Bus):
+
+**Inbound events** (what Passes listens for):
+- `ContractSignedEvent` from Contracts module
+  - Passes subscribes to this event
+  - When received, registers a new pass
+
+**Outbound events** (what Passes publishes):
+- `PassRegisteredEvent` — published after a pass is created (currently no consumer)
+- `PassExpiredEvent` — published when a pass expires
+  - Offers module subscribes to this
+  - Triggers renewal offer generation
+
+**No synchronous HTTP calls** between services. All cross-module communication is event-driven.
+
+== What Needs to Change Before Extraction
+
+=== 1. Replace In-Memory Event Bus with Durable Message Broker
+Currently events are published via MediatR (in-process, in-memory). This won't work across service boundaries.
+
+Changes needed:
+- Install RabbitMQ or Azure Service Bus
+- Replace `IEventBus` implementation to publish to the broker instead of MediatR
+- Add retry logic and dead-letter queues for failed event handling
+
+=== 2. Implement the Outbox Pattern
+Currently DB writes and event publishes are two separate operations with no atomicity guarantee. If the process crashes after saving but before publishing, the event is lost.
+
+Changes needed:
+- Add an `OutboxMessages` table to the Passes database
+- When saving a pass, also insert the event into `OutboxMessages` in the same transaction
+- Run a background worker that polls `OutboxMessages` and publishes to the broker
+- Mark messages as published once confirmed
+
+=== 3. Separate the Database
+Currently all modules share one PostgreSQL instance but use separate schemas. This would need to become separate servers.
+
+Changes needed:
+- Provision a dedicated PostgreSQL instance for Passes
+- Update connection strings to point to different servers
+- Ensure no cross-schema queries exist (Reports module currently violates this)
+
+=== 4. Add Health Checks and Observability
+Microservices need monitoring to detect when they're unhealthy.
+
+Changes needed:
+- Add `/health` endpoint (liveness and readiness probes)
+- Implement distributed tracing with correlation IDs across events
+- Add structured logging with context (service name, trace ID)
+- Set up metrics (request count, latency, event processing time)
