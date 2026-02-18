@@ -1,7 +1,9 @@
-namespace EvolutionaryArchitecture.Fitnet.Reports.GenerateNewPassesRegistrationsPerMonthReport;
+namespace EvolutionaryArchitecture.Fitnet.Reports.Infrastructure.GenerateNewPassesRegistrationsPerMonthReport;
 
-using DataRetriever;
-using EvolutionaryArchitecture.Fitnet.Reports.DataAccess;
+using Application;
+using Application.GenerateNewPassesRegistrationsPerMonthReport;
+using DataAccess;
+using Microsoft.Extensions.DependencyInjection;
 
 internal static class GenerateNewPassesPerMonthReportModule
 {
@@ -9,6 +11,7 @@ internal static class GenerateNewPassesPerMonthReportModule
     {
         services.AddSingleton<INewPassesRegistrationPerMonthReportDataRetriever, NewPassesRegistrationPerMonthReportDataRetriever>();
         services.AddSingleton<IDatabaseConnectionFactory, DatabaseConnectionFactory>();
+        services.AddScoped<IReportsService, ReportsService>();
 
         return services;
     }
